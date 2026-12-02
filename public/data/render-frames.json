@@ -1,0 +1,259 @@
+{
+ "version": 2,
+ "floorMin": 2,
+ "floorMax": 18,
+ "note": "Hero is the official C2 street render (Marketing & Sales / 08_Exterior Renders), day and dusk from the same camera. Block A is the tower; its polygon runs from the roof line to the top of the ground floor and its floors are cut along the three vertical facade edges (frame.edges). Block B is the red wing behind on the left, floors 2–8, one visible face. See docs/RENDER-FRAMES.md.",
+ "frames": [
+  {
+   "id": "hero",
+   "floorK": 0.22,
+   "roofLift": 0.02,
+   "src": "renders/hero.webp",
+   "small": "renders/hero-1280.webp",
+   "thumb": "renders/hero-thumb.webp",
+   "w": 1600,
+   "h": 2000,
+   "stop": true,
+   "placeholder": false,
+   "focal": [
+    0.5,
+    0.5
+   ],
+   "label": {
+    "ka": "საილუსტრაციო ხედი",
+    "en": "Illustrative view",
+    "ru": "Иллюстративный вид"
+   },
+   "blocks": {
+    "A": [
+     [
+      606,
+      636
+     ],
+     [
+      1040,
+      300
+     ],
+     [
+      1210,
+      710
+     ],
+     [
+      1210,
+      1700
+     ],
+     [
+      1040,
+      1690
+     ],
+     [
+      606,
+      1680
+     ]
+    ],
+    "B": [
+     [
+      130,
+      1372
+     ],
+     [
+      600,
+      1274
+     ],
+     [
+      600,
+      1744
+     ],
+     [
+      130,
+      1762
+     ]
+    ]
+   },
+   "edges": {
+    "A": [
+     [
+      [
+       606,
+       636
+      ],
+      [
+       606,
+       1680
+      ]
+     ],
+     [
+      [
+       1040,
+       300
+      ],
+      [
+       1040,
+       1690
+      ]
+     ],
+     [
+      [
+       1210,
+       710
+      ],
+      [
+       1210,
+       1700
+      ]
+     ]
+    ],
+    "B": [
+     [
+      [
+       130,
+       1372
+      ],
+      [
+       130,
+       1762
+      ]
+     ],
+     [
+      [
+       600,
+       1274
+      ],
+      [
+       600,
+       1744
+      ]
+     ]
+    ]
+   }
+  },
+  {
+   "id": "hero-night",
+   "floorK": 0.22,
+   "roofLift": 0.02,
+   "src": "renders/hero-night.webp",
+   "small": "renders/hero-night-1280.webp",
+   "thumb": "renders/hero-night-thumb.webp",
+   "w": 1600,
+   "h": 2000,
+   "stop": true,
+   "placeholder": false,
+   "focal": [
+    0.5,
+    0.5
+   ],
+   "label": {
+    "ka": "საილუსტრაციო ხედი",
+    "en": "Illustrative view",
+    "ru": "Иллюстративный вид"
+   },
+   "blocks": {
+    "A": [
+     [
+      606,
+      636
+     ],
+     [
+      1040,
+      300
+     ],
+     [
+      1210,
+      710
+     ],
+     [
+      1210,
+      1700
+     ],
+     [
+      1040,
+      1690
+     ],
+     [
+      606,
+      1680
+     ]
+    ],
+    "B": [
+     [
+      130,
+      1372
+     ],
+     [
+      600,
+      1274
+     ],
+     [
+      600,
+      1744
+     ],
+     [
+      130,
+      1762
+     ]
+    ]
+   },
+   "edges": {
+    "A": [
+     [
+      [
+       606,
+       636
+      ],
+      [
+       606,
+       1680
+      ]
+     ],
+     [
+      [
+       1040,
+       300
+      ],
+      [
+       1040,
+       1690
+      ]
+     ],
+     [
+      [
+       1210,
+       710
+      ],
+      [
+       1210,
+       1700
+      ]
+     ]
+    ],
+    "B": [
+     [
+      [
+       130,
+       1372
+      ],
+      [
+       130,
+       1762
+      ]
+     ],
+     [
+      [
+       600,
+       1274
+      ],
+      [
+       600,
+       1744
+      ]
+     ]
+    ]
+   },
+   "mode": "night"
+  }
+ ],
+ "blockFloorMax": {
+  "A": 18,
+  "B": 8
+ }
+}
