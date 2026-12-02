@@ -15,4 +15,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Refresh stays off
-        run: echo "Libretto inventory refresh is not enabled. No catalog connection until GD approves it."
+        run: echo "Chantan inventory refresh is not enabled. No catalog connection until GD approves it."

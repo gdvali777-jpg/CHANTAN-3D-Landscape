@@ -27,7 +27,7 @@ const inlineCss = () => ({
   },
 });
 
-// Custom domain libretto.biograpi.ge, served from the site root.
+// Custom domain chantan.biograpi.ge, served from the site root.
 // Vite prefixes public URLs and `import.meta.env.BASE_URL` with this.
 const PAGES_BASE = '/';
 

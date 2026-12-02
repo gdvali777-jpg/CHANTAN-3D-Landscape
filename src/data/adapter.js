@@ -93,7 +93,7 @@ export async function loadApartments(base = import.meta.env.BASE_URL) {
   doc.apartments.forEach((a) => { a.type = types.get(a.type_key); a.area = a.area_m2 ?? a.type.area_m2; a.facing = 'orientation' in a ? a.orientation : a.type.orientation; a.slotR = a.slot ?? a.type.slot; if (!a.outline && a.type?.outline) a.outline = a.type.outline; });
   const override = new URLSearchParams(location.search).get('inventory');
   if (INVENTORY.mode === 'api' || override) {
-    try { await applyLive(doc, override || INVENTORY.url); } catch (e) { console.warn('[libretto] live inventory unavailable, using sample data', e); }
+    try { await applyLive(doc, override || INVENTORY.url); } catch (e) { console.warn('[chantan] live inventory unavailable, using sample data', e); }
   }
   return doc;
 }
@@ -121,7 +121,7 @@ export async function submitLead(payload) {
     phone: payload.phone || '',
   };
   if (!LEAD.url) {
-    console.info('[libretto] lead form not sent (LEAD.url empty)', { apartment_id: body.apartment_id });
+    console.info('[chantan] lead form not sent (LEAD.url empty)', { apartment_id: body.apartment_id });
     return { ok: false, stub: true, reason: 'unconfigured' };
   }
   try {
