@@ -1489,14 +1489,14 @@ $('#filter-open').addEventListener('click', () => {
   else showOnly(basePanel());
 });
 
-// ---------- lead form (Bitrix CRM form 6) ----------
+// ---------- lead form (Bitrix CRM forms 12/13) ----------
 let leadApartmentId = '';
 let leadComment = '';
 let bitrixLeadForm = null;
 let leadSending = false;
 let leadSubmitSent = false;
 // One Bitrix CRM form per site language. A language without its own form uses the Georgian one.
-const BITRIX_FORMS = { ka: { id: 6, key: 'k7hgdm' }, en: { id: 7, key: 'u63o72' } };
+const BITRIX_FORMS = { ka: { id: 12, key: '469ab3' }, en: { id: 13, key: 'x0xqgx' } };
 let bitrixFormAttr = '';
 function bitrixFormFor(lang) { return BITRIX_FORMS[lang] || BITRIX_FORMS.ka; }
 function apartmentComment(a) {
