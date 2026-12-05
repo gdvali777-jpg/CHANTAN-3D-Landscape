@@ -701,12 +701,21 @@ test('the project card closes with X and reopens from the bar', async ({ page },
   }
 });
 
-test('desktop: the overview stays open and the bar has no Chantan button', async ({ page }, info) => {
+test('desktop: the overview stays open and the bar shows Chantan then infrastructure', async ({ page }, info) => {
   test.skip(phone(info), 'desktop only');
   await page.goto('/?view=3d');
-  await expect(page.locator('#project-panel')).toBeHidden();
+  const bar = page.locator('#project-panel');
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveText('შანტანი');
   await expect(page.locator('#intro')).toBeVisible();
   await expect(page.locator('#intro h1')).toContainText('შანტანი');
+  const order = await page.evaluate(() => {
+    const burger = document.querySelector('#layers-toggle').getBoundingClientRect();
+    const name = document.querySelector('#project-panel').getBoundingClientRect();
+    const places = document.querySelector('#places-btn').getBoundingClientRect();
+    return name.left >= burger.right - 4 && places.left >= name.right - 4;
+  });
+  expect(order).toBe(true);
   await page.locator('#layers-toggle').click();
   await expect(page.locator('#layer-options')).toBeVisible();
 });
