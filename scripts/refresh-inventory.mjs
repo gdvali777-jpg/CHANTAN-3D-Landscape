@@ -35,12 +35,19 @@ export const STATUS = {
   'თავისუფალი': 'available', 'დაჯავშნილი': 'reserved', 'გაყიდული': 'sold', 'ჯავშნის რიგი': 'queue', NFS: 'nfs',
   free: 'available', available: 'available', reserved: 'reserved', sold: 'sold', queue: 'queue', nfs: 'nfs',
 };
-// Catalog property names. Matched loosely so "სართული" and "ბინის ნომერი" still hit.
+// Catalog property names. A loose match finds the field; the exact name wins when
+// several properties share the same word (სართულის გეგმა is not the floor).
 export const PROP_MATCH = {
   status: /სტატუს/i,
   floor: /სართულ/i,
   number: /ბინის\s*ნომერ/i,
   type: /ფართის\s*ტიპ/i,
+};
+export const PROP_NAME = {
+  status: 'სტატუსი',
+  floor: 'სართული',
+  number: 'ბინის ნომერი',
+  type: 'ფართის ტიპი',
 };
 const READ_METHODS = new Set([
   'crm.productsection.list',
@@ -286,10 +293,10 @@ async function allPages(base, method, params, fetchImpl) {
 
 function pickProp(props, re, label) {
   const hits = props.filter((p) => re.test(String(p.NAME || '').trim()));
-  if (hits.length !== 1) {
-    throw new Error(`Bitrix property for ${label}: found ${hits.length} (${hits.map((p) => p.NAME).join(', ')})`);
-  }
-  return hits[0];
+  const exact = hits.filter((p) => norm(p.NAME) === norm(PROP_NAME[label]));
+  if (exact.length === 1) return exact[0];
+  if (hits.length === 1) return hits[0];
+  throw new Error(`Bitrix property for ${label}: found ${hits.length} (${hits.map((p) => p.NAME).join(', ')})`);
 }
 
 /**

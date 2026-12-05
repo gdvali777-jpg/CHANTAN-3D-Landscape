@@ -190,9 +190,14 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
   const sectionCalls = [];
   const props = [
     { ID: 76, NAME: 'სტატუსი', PROPERTY_TYPE: 'L' },
+    { ID: 70, NAME: 'სართულის გეგმა (მონიშნული)', PROPERTY_TYPE: 'S' },
+    { ID: 71, NAME: 'სართულის გეგმა', PROPERTY_TYPE: 'S' },
+    { ID: 72, NAME: 'ძველი სართული', PROPERTY_TYPE: 'S' },
     { ID: 79, NAME: 'სართული', PROPERTY_TYPE: 'N' },
     { ID: 82, NAME: 'ბინის ნომერი', PROPERTY_TYPE: 'S' },
+    { ID: 83, NAME: 'ბინის ნომერი (ძველი)', PROPERTY_TYPE: 'S' },
     { ID: 90, NAME: 'ფართის ტიპი', PROPERTY_TYPE: 'L' },
+    { ID: 91, NAME: 'ფართის ტიპი შენიშვნა', PROPERTY_TYPE: 'S' },
   ];
   const products = {
     55: [
