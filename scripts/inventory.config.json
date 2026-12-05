@@ -4,7 +4,7 @@
     "status": "სტატუს",
     "floor": "სართულ",
     "number": "ბინის\\s*ნომერ",
-    "block": "ბლოკ",
+    "block": null,
     "type": "ფართის\\s*ტიპ"
   },
   "statusMap": {
@@ -16,5 +16,6 @@
   },
   "blockMap": {},
   "minMatch": 0.9,
-  "apartmentType": "ბინა"
+  "apartmentType": "ბინა",
+  "matchBlock": false
 }
