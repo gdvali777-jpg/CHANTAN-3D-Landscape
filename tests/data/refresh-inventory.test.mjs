@@ -120,6 +120,24 @@ test('a sold apartment drops its price in the file and a freed one gains one', (
   assert.doesNotMatch(JSON.stringify(written), /"deal_id"|"product_id"/);
 });
 
+test('a same-day status change still writes the snapshot clock', () => {
+  const raw = readFileSync(dataUrl, 'utf8');
+  const rows = asIs();
+  const queued = rows.find((r) => r.status === LABEL.queue);
+  queued.status = LABEL.reserved;
+  const { changes, errors } = applyInventory(doc, rows);
+  assert.deepEqual(errors, []);
+  assert.equal(changes.length, 1);
+  const stamped = patchInventoryText(raw, changes, { date: doc.meta.updated, time: '19:40' });
+  const written = JSON.parse(stamped);
+  const apt = written.apartments.find((a) => a.id === changes[0].id);
+  assert.equal(apt.status, 'reserved');
+  assert.equal(apt.price_usd, undefined);
+  assert.equal(written.meta.updated, doc.meta.updated);
+  assert.equal(written.meta.site_snapshot.time, '19:40');
+  assert.match(written.meta.notes[1], new RegExp(`snapshot of ${doc.meta.updated} 19:40`));
+});
+
 test('a price edit rewrites only that apartment and the snapshot', () => {
   const raw = readFileSync(dataUrl, 'utf8');
   const rows = asIs();

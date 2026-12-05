@@ -214,31 +214,21 @@ function patchApartment(text, change) {
 }
 
 function patchMeta(text, stamp) {
-  let next = text;
-  const updated = next.replace(/"updated":"\d{4}-\d{2}-\d{2}"/, `"updated":"${stamp.date}"`);
-  if (updated === next) throw new Error('snapshot date was not written');
-  next = updated;
+  // A same-day refresh keeps the date text. Match the field, do not require the bytes to change.
+  const dateField = /"updated":"\d{4}-\d{2}-\d{2}"/;
+  const clockField = /"site_snapshot":\{"date":"\d{4}-\d{2}-\d{2}","time":"[^"]*"/;
+  const noteField = /snapshot of \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?/;
+  if (!dateField.test(text)) throw new Error('snapshot date was not written');
+  let next = text.replace(dateField, `"updated":"${stamp.date}"`);
   if (stamp.time) {
-    const snapped = next.replace(
-      /"site_snapshot":\{"date":"\d{4}-\d{2}-\d{2}","time":"[^"]*"/,
-      `"site_snapshot":{"date":"${stamp.date}","time":"${stamp.time}"`,
-    );
-    if (snapped === next) throw new Error('snapshot clock was not written');
-    next = snapped;
+    if (!clockField.test(next)) throw new Error('snapshot clock was not written');
+    next = next.replace(clockField, `"site_snapshot":{"date":"${stamp.date}","time":"${stamp.time}"`);
   } else {
-    const snapped = next.replace(
-      /"site_snapshot":\{"date":"\d{4}-\d{2}-\d{2}","time":"[^"]*",/,
-      `"site_snapshot":{"date":"${stamp.date}",`,
-    );
-    if (snapped === next) throw new Error('snapshot date was not written');
-    next = snapped;
+    if (!clockField.test(next)) throw new Error('snapshot date was not written');
+    next = next.replace(clockField, `"site_snapshot":{"date":"${stamp.date}"`);
   }
-  const noted = next.replace(
-    /snapshot of \d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?/,
-    `snapshot of ${stamp.date}${stamp.time ? ` ${stamp.time}` : ''}`,
-  );
-  if (noted === next) throw new Error('snapshot note was not written');
-  return noted;
+  if (!noteField.test(next)) throw new Error('snapshot note was not written');
+  return next.replace(noteField, `snapshot of ${stamp.date}${stamp.time ? ` ${stamp.time}` : ''}`);
 }
 
 /** Rewrite status, price and the snapshot stamp without reformatting the rest of the file. */
