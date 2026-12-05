@@ -443,7 +443,10 @@ export async function createScene(container, ctx, { weak = false, onPick, onHove
     const slabSide = new THREE.Mesh(stripGeo(offsetPts(tw.outline, 0.2), y0 - 0.35, y0 + 0.02, 4, 4), new THREE.MeshStandardMaterial({ color: C.fiber })); floorGroup.add(slabSide);
     const A = (T.a ?? T.w / 2) - 0.9, B = (T.b ?? T.d / 2) - 0.9;
     const ai = A * 0.41, bi = B * 0.38;     // corridor outer edge (schematic)
-    const core = new THREE.Mesh(extrudeY(ellipsePts(ai * 0.78, bi * 0.64, 48), y0, FLOOR_H * 0.82), new THREE.MeshStandardMaterial({ color: 0xbdb7ab, roughness: 0.9 })); core.castShadow = true; floorGroup.add(core);
+    // The schematic elliptical core is only for towers without drawn apartment outlines.
+    if (Number.isFinite(ai) && Number.isFinite(bi) && !apts.some((a) => a.outline?.length >= 3)) {
+      const core = new THREE.Mesh(extrudeY(ellipsePts(ai * 0.78, bi * 0.64, 48), y0, FLOOR_H * 0.82), new THREE.MeshStandardMaterial({ color: 0xbdb7ab, roughness: 0.9 })); core.castShadow = true; floorGroup.add(core);
+    }
     for (const a of apts) {
       let pts;
       if (a.outline?.length >= 3) pts = a.outline.map(([x, z]) => [x, z]);
