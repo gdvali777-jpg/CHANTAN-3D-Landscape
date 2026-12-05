@@ -619,30 +619,29 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
 #app.is-render #intro, #app.is-render .map-meta, #app.is-render footer, #app.is-render #labels,
 #app.is-render #hint, #app.is-render #bg-switch, #app.is-render #rotate { display: none !important; }
 #app.is-render #layers-toggle, #app.is-render #project-panel, #app.is-render #layer-options { display: none !important; }
-/* Render view only: the infrastructure control sits on the phone button's center, one gap above it.
-   The 3D bar is unchanged. The anchor matches the 60px call circle; the label centers on that anchor. */
+/* Render view only: infrastructure sits at the left margin, on the same row as the phone button.
+   A vertical nudge lines their centers up. The 3D bar is unchanged. */
 #app.is-render .layers {
   left: var(--edge);
   right: auto;
-  width: 60px;
-  min-width: 60px;
-  max-width: 60px;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - var(--rail-w) - 32px);
   height: auto;
   padding: 0;
   overflow: visible;
   background: transparent;
   border: 0;
   box-shadow: none;
-  bottom: calc(var(--bottom-safe) + 64px + var(--control-h) + 8px + 60px + 12px);
+  bottom: calc(var(--bottom-safe) + 64px + var(--control-h) + 16px);
 }
-#app.is-render .layers { height: 0; }
-#app.is-render .layers .places-wrap { width: 60px; height: 0; overflow: visible; }
+#app.is-render .layers .places-wrap { width: auto; height: auto; overflow: visible; }
 #app.is-render #places-btn {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
+  position: relative;
+  left: auto;
+  bottom: auto;
   top: auto;
-  transform: translateX(calc(-50% + var(--render-infra-nudge, 0px)));
+  transform: translateY(var(--render-infra-nudge, 0px));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
@@ -779,9 +778,11 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
   #app:not(.is-render) .call-fab { bottom: calc(var(--bottom-stage) + 12px); }
   #app.is-render .call-fab { left: auto; right: calc(var(--rail-right) + var(--rail-w) + 8px); bottom: calc(var(--bottom-safe) + var(--control-h) + 12px); }
   #app.is-render .layers {
-    left: auto;
-    right: calc(var(--rail-right) + var(--rail-w) + 8px);
-    bottom: calc(var(--bottom-safe) + var(--control-h) + 12px + 60px + 12px);
+    left: var(--edge);
+    right: auto;
+    width: max-content;
+    height: auto;
+    bottom: calc(var(--bottom-safe) + var(--control-h) + 20px);
   }
   #app.is-render #render-floors { left: auto; right: calc(var(--rail-right) + var(--rail-w) + 8px); bottom: calc(var(--bottom-safe) + var(--control-h) + 12px + 68px); }
   /* An open sheet covers the lower left, where the circle used to sit on დარეკვა and the about link. */

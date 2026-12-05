@@ -1944,6 +1944,10 @@ document.addEventListener('pointerdown', (e) => {
 });
 function placeRenderInfra() {
   const btn = $('#places-btn');
+  const spin = document.querySelector('.render-spin');
+  const fab = $('#call-fab');
+  if (spin) spin.style.left = '';
+  if (fab) fab.style.left = '';
   if (!btn) return;
   if (!app.classList.contains('is-render')) {
     document.documentElement.style.removeProperty('--render-infra-nudge');
@@ -1951,17 +1955,22 @@ function placeRenderInfra() {
   }
   document.documentElement.style.setProperty('--render-infra-nudge', '0px');
   const call = $('#call-fab-btn');
-  if (!call || call.getBoundingClientRect().width < 2) return;
+  if (!call || call.getBoundingClientRect().height < 2) return;
   const b = btn.getBoundingClientRect();
   const c = call.getBoundingClientRect();
+  const nudge = Math.round((c.top + c.height / 2) - (b.top + b.height / 2));
+  document.documentElement.style.setProperty('--render-infra-nudge', `${nudge}px`);
+  const b2 = btn.getBoundingClientRect();
+  const c2 = call.getBoundingClientRect();
+  const coversCall = b2.right > c2.left + 1 && c2.right > b2.left + 1 && b2.bottom > c2.top + 1 && c2.bottom > b2.top + 1;
+  if (coversCall && fab) fab.style.left = `${Math.ceil(b2.right + 12)}px`;
+  if (!spin || getComputedStyle(spin).display === 'none') return;
+  const s = spin.getBoundingClientRect();
+  const hits = b2.right > s.left + 1 && s.right > b2.left + 1 && b2.bottom > s.top + 1 && s.bottom > b2.top + 1;
+  if (!hits) return;
   const tools = document.querySelector('.tools');
-  const toolsBox = tools && getComputedStyle(tools).display !== 'none' ? tools.getBoundingClientRect() : null;
-  let nudge = (c.left + c.width / 2) - (b.left + b.width / 2);
-  const edge = 8;
-  const limitRight = Math.min(window.innerWidth - edge, toolsBox ? toolsBox.left - 8 : window.innerWidth - edge);
-  if (b.right + nudge > limitRight) nudge -= (b.right + nudge) - limitRight;
-  if (b.left + nudge < edge) nudge += edge - (b.left + nudge);
-  document.documentElement.style.setProperty('--render-infra-nudge', `${Math.round(nudge)}px`);
+  const toolsLeft = tools && getComputedStyle(tools).display !== 'none' ? tools.getBoundingClientRect().left : window.innerWidth;
+  spin.style.left = `${Math.min(Math.ceil(b2.right + 8), toolsLeft - 80)}px`;
 }
 window.addEventListener('resize', () => {
   placeRenderInfra();
