@@ -619,7 +619,35 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
 #app.is-render #intro, #app.is-render .map-meta, #app.is-render footer, #app.is-render #labels,
 #app.is-render #hint, #app.is-render #bg-switch, #app.is-render #rotate { display: none !important; }
 #app.is-render #layers-toggle, #app.is-render #project-panel, #app.is-render #layer-options { display: none !important; }
-#app.is-render .layers { right: auto; width: max-content; max-width: calc(100vw - var(--rail-w) - 32px); bottom: calc(var(--bottom-safe) + 60px); }
+/* Render view only: infrastructure sits at the left margin, on the same row as the phone button.
+   A vertical nudge lines their centers up. The 3D bar is unchanged. */
+#app.is-render .layers {
+  left: var(--edge);
+  right: auto;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - var(--rail-w) - 32px);
+  height: auto;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  bottom: calc(var(--bottom-safe) + 64px + var(--control-h) + 16px);
+}
+#app.is-render .layers .places-wrap { width: auto; height: auto; overflow: visible; }
+#app.is-render #places-btn {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  top: auto;
+  transform: translateY(var(--render-infra-nudge, 0px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--elev-1);
+}
+#app.is-render #places-btn[aria-expanded="true"] { background: var(--navy); color: var(--cream); border-color: var(--navy); }
 
 /* ---------- 8. Responsive ---------- */
 
@@ -749,6 +777,13 @@ html.boot-render footer, html.boot-render #hint { display: none !important; }
   /* Keep the call circle off the left tower, and lift the floor-list chip off floors 6–7. */
   #app:not(.is-render) .call-fab { bottom: calc(var(--bottom-stage) + 12px); }
   #app.is-render .call-fab { left: auto; right: calc(var(--rail-right) + var(--rail-w) + 8px); bottom: calc(var(--bottom-safe) + var(--control-h) + 12px); }
+  #app.is-render .layers {
+    left: var(--edge);
+    right: auto;
+    width: max-content;
+    height: auto;
+    bottom: calc(var(--bottom-safe) + var(--control-h) + 20px);
+  }
   #app.is-render #render-floors { left: auto; right: calc(var(--rail-right) + var(--rail-w) + 8px); bottom: calc(var(--bottom-safe) + var(--control-h) + 12px + 68px); }
   /* An open sheet covers the lower left, where the circle used to sit on დარეკვა and the about link. */
   #app:has(#apt-card:not([hidden])) .call-fab,

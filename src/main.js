@@ -1942,7 +1942,38 @@ document.addEventListener('pointerdown', (e) => {
   if (!poiPop || e.target.closest('.poi-pop, #iso-pois')) return;
   closePoiPop();
 });
+function placeRenderInfra() {
+  const btn = $('#places-btn');
+  const spin = document.querySelector('.render-spin');
+  const fab = $('#call-fab');
+  if (spin) spin.style.left = '';
+  if (fab) fab.style.left = '';
+  if (!btn) return;
+  if (!app.classList.contains('is-render')) {
+    document.documentElement.style.removeProperty('--render-infra-nudge');
+    return;
+  }
+  document.documentElement.style.setProperty('--render-infra-nudge', '0px');
+  const call = $('#call-fab-btn');
+  if (!call || call.getBoundingClientRect().height < 2) return;
+  const b = btn.getBoundingClientRect();
+  const c = call.getBoundingClientRect();
+  const nudge = Math.round((c.top + c.height / 2) - (b.top + b.height / 2));
+  document.documentElement.style.setProperty('--render-infra-nudge', `${nudge}px`);
+  const b2 = btn.getBoundingClientRect();
+  const c2 = call.getBoundingClientRect();
+  const coversCall = b2.right > c2.left + 1 && c2.right > b2.left + 1 && b2.bottom > c2.top + 1 && c2.bottom > b2.top + 1;
+  if (coversCall && fab) fab.style.left = `${Math.ceil(b2.right + 12)}px`;
+  if (!spin || getComputedStyle(spin).display === 'none') return;
+  const s = spin.getBoundingClientRect();
+  const hits = b2.right > s.left + 1 && s.right > b2.left + 1 && b2.bottom > s.top + 1 && s.bottom > b2.top + 1;
+  if (!hits) return;
+  const tools = document.querySelector('.tools');
+  const toolsLeft = tools && getComputedStyle(tools).display !== 'none' ? tools.getBoundingClientRect().left : window.innerWidth;
+  spin.style.left = `${Math.min(Math.ceil(b2.right + 8), toolsLeft - 80)}px`;
+}
 window.addEventListener('resize', () => {
+  placeRenderInfra();
   if (!poiPop) return;
   const btn = document.querySelector(`#iso-pois [data-poi="${poiPop.dataset.id}"]`);
   if (btn) placePoiPop(btn);
@@ -2129,6 +2160,7 @@ function paintPlaces() {
   const rows = POIS.filter(poiOn);
   list.innerHTML = rows.map((p) => `<li><button type="button" data-poi="${p.id}"><i class="poi-ico">${POI_ICON[p.cat] || ''}</i><span>${esc(p[L])}</span><small>${p.min} ${esc(t('walk'))}</small></button></li>`).join('');
   paintPlaceCards();
+  placeRenderInfra();
 }
 function paintPlaceCards() {
   const box = $('#render-places');
@@ -2333,12 +2365,14 @@ async function openRender() {
   blockMenu?.refresh();
   paintPlaceCards();
   $('#loading').classList.add('done');
+  placeRenderInfra();
 }
 async function leaveRender() {
   returnHomeToRender = true;
   renderMode = false;
   $('#viewport').tabIndex = 0;
   app.classList.remove('is-render');
+  placeRenderInfra();
   app.classList.add('render-armed');
   document.documentElement.classList.remove('boot-render');
   const carried = renderApi?.block() || state.tower || null;
