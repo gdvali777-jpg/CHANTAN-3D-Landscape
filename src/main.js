@@ -1942,7 +1942,29 @@ document.addEventListener('pointerdown', (e) => {
   if (!poiPop || e.target.closest('.poi-pop, #iso-pois')) return;
   closePoiPop();
 });
+function placeRenderInfra() {
+  const btn = $('#places-btn');
+  if (!btn) return;
+  if (!app.classList.contains('is-render')) {
+    document.documentElement.style.removeProperty('--render-infra-nudge');
+    return;
+  }
+  document.documentElement.style.setProperty('--render-infra-nudge', '0px');
+  const call = $('#call-fab-btn');
+  if (!call || call.getBoundingClientRect().width < 2) return;
+  const b = btn.getBoundingClientRect();
+  const c = call.getBoundingClientRect();
+  const tools = document.querySelector('.tools');
+  const toolsBox = tools && getComputedStyle(tools).display !== 'none' ? tools.getBoundingClientRect() : null;
+  let nudge = (c.left + c.width / 2) - (b.left + b.width / 2);
+  const edge = 8;
+  const limitRight = Math.min(window.innerWidth - edge, toolsBox ? toolsBox.left - 8 : window.innerWidth - edge);
+  if (b.right + nudge > limitRight) nudge -= (b.right + nudge) - limitRight;
+  if (b.left + nudge < edge) nudge += edge - (b.left + nudge);
+  document.documentElement.style.setProperty('--render-infra-nudge', `${Math.round(nudge)}px`);
+}
 window.addEventListener('resize', () => {
+  placeRenderInfra();
   if (!poiPop) return;
   const btn = document.querySelector(`#iso-pois [data-poi="${poiPop.dataset.id}"]`);
   if (btn) placePoiPop(btn);
@@ -2129,6 +2151,7 @@ function paintPlaces() {
   const rows = POIS.filter(poiOn);
   list.innerHTML = rows.map((p) => `<li><button type="button" data-poi="${p.id}"><i class="poi-ico">${POI_ICON[p.cat] || ''}</i><span>${esc(p[L])}</span><small>${p.min} ${esc(t('walk'))}</small></button></li>`).join('');
   paintPlaceCards();
+  placeRenderInfra();
 }
 function paintPlaceCards() {
   const box = $('#render-places');
@@ -2333,12 +2356,14 @@ async function openRender() {
   blockMenu?.refresh();
   paintPlaceCards();
   $('#loading').classList.add('done');
+  placeRenderInfra();
 }
 async function leaveRender() {
   returnHomeToRender = true;
   renderMode = false;
   $('#viewport').tabIndex = 0;
   app.classList.remove('is-render');
+  placeRenderInfra();
   app.classList.add('render-armed');
   document.documentElement.classList.remove('boot-render');
   const carried = renderApi?.block() || state.tower || null;
