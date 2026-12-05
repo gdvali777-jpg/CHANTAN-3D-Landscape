@@ -1907,7 +1907,7 @@ function paintIsoPois() {
   const root = $('#isometry-view');
   if (!box || !root) return;
   const hideAll = app.classList.contains('hide-labels') || app.classList.contains('is-render') || renderMode;
-  const rows = POIS.filter((p) => enabledCats.has(p.cat));
+  const rows = POIS.filter(poiOn);
   box.hidden = hideAll || !rows.length;
   if (box.hidden) { closePoiPop(); return; }
   const L = getLang();
@@ -1988,8 +1988,8 @@ matchMedia('(max-width: 768px)').addEventListener('change', (e) => {
 document.querySelectorAll('[data-layer]').forEach((i) => i.addEventListener('change', () => {
   if (i.dataset.layer === 'labels') {
     app.classList.toggle('hide-labels', !i.checked);
-    if (!i.checked) enabledCats.clear();
-    else placeCats().forEach((c) => { if (['school', 'park', 'kinder', 'bus'].includes(c)) enabledCats.add(c); });
+    if (!i.checked) enabledIds.clear();
+    else resetDefaultPois();
     paintPlaces();
     syncPoi();
   } else state.scene?.setLayer(i.dataset.layer, i.checked);
@@ -2069,7 +2069,25 @@ function showHint() {
 function hasWebGL() { return !!(window.WebGL2RenderingContext || window.WebGLRenderingContext); }
 
 const PLACE_ORDER = ['school', 'park', 'kinder', 'health', 'shop', 'bus', 'metro', 'bank'];
-const enabledCats = new Set(['school', 'park', 'kinder', 'bus']);
+// Three main places, one per category: school, park, and transport (bus). Each is the nearest of its category.
+const MAIN_CATS = ['school', 'park', 'bus'];
+function nearestOf(cat) {
+  return POIS.filter((p) => p.cat === cat).reduce((best, p) => (!best || p.m < best.m ? p : best), null);
+}
+function defaultPoiIds() {
+  return MAIN_CATS.map(nearestOf).filter(Boolean).map((p) => p.id);
+}
+const enabledIds = new Set(defaultPoiIds());
+function poiOn(p) { return enabledIds.has(p.id); }
+function catPois(cat) { return POIS.filter((p) => p.cat === cat); }
+function catOn(cat) { return catPois(cat).some(poiOn); }
+function setCat(cat, on) {
+  for (const p of catPois(cat)) { if (on) enabledIds.add(p.id); else enabledIds.delete(p.id); }
+}
+function resetDefaultPois() {
+  enabledIds.clear();
+  for (const id of defaultPoiIds()) enabledIds.add(id);
+}
 let placesOpen = false;
 let placesListOpen = false;
 // Render view has no map to pin places on, so the chosen categories show as cards over the still.
@@ -2086,7 +2104,7 @@ function paintPlaces() {
   const cats = $('#places-cats');
   const list = $('#places-list');
   if (!btn || !panel || !cats || !list) return;
-  const allOn = placeCats().every((c) => enabledCats.has(c));
+  const allOn = POIS.every(poiOn);
   btn.textContent = t('places');
   btn.setAttribute('aria-expanded', String(placesOpen));
   btn.setAttribute('aria-label', t('places'));
@@ -2098,7 +2116,7 @@ function paintPlaces() {
   const catIds = placeCats();
   const lead = ['school', 'park', 'kinder'].filter((c) => catIds.includes(c));
   for (const c of [...lead, ...catIds.filter((c) => !lead.includes(c))]) {
-    buttons.push(`<button type="button" data-cat="${c}" aria-pressed="${enabledCats.has(c)}">${t('poiCat')[c]}</button>`);
+    buttons.push(`<button type="button" data-cat="${c}" aria-pressed="${catOn(c)}">${t('poiCat')[c]}</button>`);
   }
   cats.innerHTML = buttons.join('');
   const listBtn = $('#places-list-toggle');
@@ -2108,14 +2126,14 @@ function paintPlaces() {
   }
   list.hidden = !placesListOpen;
   const L = getLang();
-  const rows = POIS.filter((p) => enabledCats.has(p.cat));
+  const rows = POIS.filter(poiOn);
   list.innerHTML = rows.map((p) => `<li><button type="button" data-poi="${p.id}"><i class="poi-ico">${POI_ICON[p.cat] || ''}</i><span>${esc(p[L])}</span><small>${p.min} ${esc(t('walk'))}</small></button></li>`).join('');
   paintPlaceCards();
 }
 function paintPlaceCards() {
   const box = $('#render-places');
   if (!box) return;
-  const rows = POIS.filter((p) => enabledCats.has(p.cat));
+  const rows = POIS.filter(poiOn);
   const show = renderMode && placeCardsOn && rows.length > 0;
   box.hidden = !show;
   if (!show) { box.innerHTML = ''; return; }
@@ -2133,12 +2151,12 @@ function syncPoi() {
   const hideAll = app.classList.contains('hide-labels');
   labelEls.forEach(({ el, poi }) => {
     if (!poi) return;
-    const on = enabledCats.has(poi.cat) && !hideAll;
+    const on = poiOn(poi) && !hideAll;
     el.hidden = !on;
     el.classList.toggle('poi-on', on);
   });
   const box = document.querySelector('[data-layer="labels"]');
-  if (box) box.checked = enabledCats.size > 0 && !hideAll;
+  if (box) box.checked = enabledIds.size > 0 && !hideAll;
   state.scene?.request();
   paintIsoPois();
 }
@@ -2240,13 +2258,12 @@ $('#places-cats')?.addEventListener('click', (e) => {
   if (!b) return;
   const cat = b.dataset.cat;
   if (cat === 'all') {
-    const cats = placeCats();
-    const allOn = cats.every((c) => enabledCats.has(c));
-    enabledCats.clear();
-    if (!allOn) cats.forEach((c) => enabledCats.add(c));
-  } else if (enabledCats.has(cat)) enabledCats.delete(cat);
-  else enabledCats.add(cat);
-  if (enabledCats.size) app.classList.remove('hide-labels');
+    const allOn = POIS.every(poiOn);
+    enabledIds.clear();
+    if (!allOn) POIS.forEach((p) => enabledIds.add(p.id));
+  } else if (catOn(cat)) setCat(cat, false);
+  else setCat(cat, true);
+  if (enabledIds.size) app.classList.remove('hide-labels');
   else app.classList.add('hide-labels');
   placeCardsOn = true;
   paintPlaces();
