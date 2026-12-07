@@ -2,9 +2,25 @@ name: UI smoke
 
 on:
   pull_request:
-  # The inventory job starts this with the workflow token. That token cannot
-  # trigger pull_request, and workflow_dispatch is the event it is allowed to start.
   workflow_dispatch:
+  # The inventory workflow calls this on the inventory commit. A pull_request
+  # run started by that workflow's token stops at action_required, so it is not the gate.
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch or commit to test. Empty uses the event commit.
+        required: false
+        type: string
+        default: ''
+      sha:
+        description: Commit the checkout must match before the tests run.
+        required: false
+        type: string
+        default: ''
+    outputs:
+      sha:
+        description: Commit that was tested.
+        value: ${{ jobs.smoke.outputs.sha }}
 
 permissions:
   contents: read
@@ -13,9 +29,26 @@ jobs:
   smoke:
     name: UI smoke
     runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.checked.outputs.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Confirm the commit
+        id: checked
+        env:
+          EXPECTED_SHA: ${{ inputs.sha }}
+        run: |
+          set -euo pipefail
+          actual=$(git rev-parse HEAD)
+          if [ -n "$EXPECTED_SHA" ] && [ "$actual" != "$EXPECTED_SHA" ]; then
+            echo "Checked out $actual, expected $EXPECTED_SHA"
+            exit 1
+          fi
+          echo "sha=$actual" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@v7
