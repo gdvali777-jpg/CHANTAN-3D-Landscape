@@ -2,10 +2,17 @@ name: Refresh inventory from Bitrix
 
 # Reads apartment status and price from the Bitrix24 catalog (Chantan section).
 # When the catalog changed, opens a pull request that contains only
-# public/data/apartments.json and squash-merges it after the UI smoke check passes.
-# A direct push to main is not used: the branch ruleset requires a pull request
-# and that check. The workflow token cannot start pull_request workflows, so this
-# job starts UI smoke itself with workflow_dispatch (that event is allowed).
+# public/data/apartments.json. UI smoke then runs in this workflow, on that
+# commit, via workflow_call. A pull request opened with this token starts the
+# separate pr-smoke.yml pull_request run in the action_required state, and that
+# run never executes, so it is not the gate and this workflow does not watch it.
+# After smoke passes on the same SHA, this workflow records a commit status
+# named "UI smoke", squash-merges through the API, and starts the Pages deploy.
+# The merge is an API call, so it does not depend on a local checkout. A merge
+# made with the workflow token does not start other workflows, so the deploy
+# is started here and only after the merge has landed.
+# This repository has no ruleset on main. The status is still recorded only
+# after that smoke, so a required check of the same name is a real pass.
 # Needs the repository secret BITRIX_WEBHOOK_URL. Without it the job does nothing.
 # The script only calls Bitrix list/get methods.
 # Schedule: 06:00 and 18:00 UTC, Monday–Saturday (10:00 and 22:00 Asia/Tbilisi). Sunday is off.
@@ -24,6 +31,7 @@ permissions:
   contents: write
   pull-requests: write
   actions: write
+  statuses: write
 
 concurrency:
   group: refresh-inventory
@@ -32,6 +40,11 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.publish.outputs.changed }}
+      branch: ${{ steps.publish.outputs.branch }}
+      pr: ${{ steps.publish.outputs.pr }}
+      sha: ${{ steps.publish.outputs.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -54,61 +67,36 @@ jobs:
             node scripts/refresh-inventory.mjs --from-bitrix
           fi
 
-      - name: Open a pull request and merge it after UI smoke
+      - name: Open a pull request
+        id: publish
         if: ${{ inputs.dry_run != true }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- public/data/apartments.json; then
-            echo "No changes in Bitrix."
-            exit 0
-          fi
-          extra=$(git status --porcelain | grep -v 'public/data/apartments.json$' || true)
-          if [ -n "$extra" ]; then
-            echo "Refusing to publish because files other than public/data/apartments.json changed:"
-            echo "$extra"
-            exit 1
-          fi
-          stamp=$(TZ=Asia/Tbilisi date +%Y-%m-%d-%H%M%S)
-          branch="inventory/${stamp}"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          git add public/data/apartments.json
-          git commit -m "Refresh Chantan inventory from Bitrix (${stamp:0:10})"
-          git push -u origin "$branch"
-          url=$(gh pr create --base main --head "$branch" \
-            --title "Refresh Chantan inventory from Bitrix" \
-            --body "Automated inventory refresh. The only file in this pull request is \`public/data/apartments.json\`. UI smoke must pass before merge.")
-          echo "Opened $url"
-          gh workflow run pr-smoke.yml --ref "$branch"
-          run_id=""
-          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
-            run_id=$(gh run list --workflow=pr-smoke.yml --branch "$branch" --limit 1 --json databaseId --jq '.[0].databaseId')
-            if [ -n "$run_id" ] && [ "$run_id" != "null" ]; then
-              break
-            fi
-            sleep 3
-          done
-          if [ -z "$run_id" ] || [ "$run_id" = "null" ]; then
-            echo "UI smoke did not start for $branch"
-            exit 1
-          fi
-          gh run watch "$run_id" --exit-status
-          conclusion=""
-          for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
-            conclusion=$(gh pr view "$url" --json statusCheckRollup --jq '[.statusCheckRollup[]? | select(.name == "UI smoke") | .conclusion] | first // empty')
-            if [ "$conclusion" = "SUCCESS" ]; then
-              break
-            fi
-            sleep 3
-          done
-          if [ "$conclusion" != "SUCCESS" ]; then
-            echo "UI smoke did not pass on $url (conclusion: ${conclusion:-missing}). Leaving the pull request open."
-            gh pr checks "$url" || true
-            exit 1
-          fi
-          gh pr merge "$url" --squash --delete-branch
-          # A merge made with the workflow token does not start other workflows, so start the deploy here.
-          gh workflow run pages.yml --ref main
+        run: bash scripts/refresh-publish.sh open
+
+  smoke:
+    needs: refresh
+    if: needs.refresh.result == 'success' && needs.refresh.outputs.changed == 'true'
+    uses: ./.github/workflows/pr-smoke.yml
+    with:
+      ref: ${{ needs.refresh.outputs.branch }}
+      sha: ${{ needs.refresh.outputs.sha }}
+
+  merge:
+    needs: [refresh, smoke]
+    if: needs.refresh.result == 'success' && needs.refresh.outputs.changed == 'true' && needs.smoke.result == 'success' && needs.smoke.outputs.sha == needs.refresh.outputs.sha
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Record UI smoke, merge, and deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_URL: ${{ needs.refresh.outputs.pr }}
+          EXPECTED_SHA: ${{ needs.refresh.outputs.sha }}
+          SMOKE_SHA: ${{ needs.smoke.outputs.sha }}
+          SMOKE_PASSED: '1'
+          SMOKE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/refresh-publish.sh finish
