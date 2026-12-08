@@ -723,6 +723,8 @@ function setView(v, opts = {}) {
   }
   document.documentElement.dataset.view = v;
   const S = state.scene;
+  // A floor opened from the render uses the same 3D plan. The photo stays until that plan exists.
+  if (renderMode) app.classList.toggle('render-plan', v === 'floor' && !!S);
   if (S) {
     if (v === 'intro') { clearSceneRange(); S.clearFloor(); S.highlightTower(null); if (mapMode === 'neighborhood') S.views.neighborhood(); else S.views.overview(); }
     if (v === 'towers') { clearSceneRange(); S.clearFloor(); S.highlightTower(null); S.views.towers(); }
@@ -2068,13 +2070,18 @@ function setLight(m) {
   app.classList.toggle('night', next === 'night');
   state.scene?.setLight(next);
 }
-function zoomIn() { if (renderMode) renderApi?.zoomBy(1.25); else state.scene?.zoom(0.8); }
-function zoomOut() { if (renderMode) renderApi?.zoomBy(0.8); else state.scene?.zoom(1.25); }
+function renderPlan() { return renderMode && app.classList.contains('render-plan'); }
+function zoomIn() { if (renderMode && !renderPlan()) renderApi?.zoomBy(1.25); else state.scene?.zoom(0.8); }
+function zoomOut() { if (renderMode && !renderPlan()) renderApi?.zoomBy(0.8); else state.scene?.zoom(1.25); }
 $('#zoom-in').addEventListener('click', zoomIn);
 $('#zoom-out').addEventListener('click', zoomOut);
 $('#rotate').addEventListener('click', (e) => { const on = state.scene?.toggleRotate(); e.currentTarget.setAttribute('aria-pressed', String(!!on)); });
 function goHome() {
-  if (renderMode) { renderApi?.home(); return; }
+  if (renderMode) {
+    if (renderPlan()) setView('intro', { tower: null, floor: null });
+    renderApi?.home();
+    return;
+  }
   if (returnHomeToRender) {
     openRender().then(() => { renderApi?.home(); syncHistory(); });
     return;
@@ -2359,7 +2366,11 @@ function renderHooks() {
       if (!$('#filters').hidden) renderFilters();
     },
     resetFilters() { state.filters = defaultFilters(); renderExplorer(); recolor(); if (!$('#filters').hidden) renderFilters(); },
-    onFloor(id, floor) { setView('floor', { tower: id, floor }); },
+    onFloor(id, floor) {
+      setView('floor', { tower: id, floor });
+      // The list opens at once. The plan is the same 3D floor the model already builds.
+      if (!state.scene) ensureScene();
+    },
     onRoof(id) { openRoof(id); },
     onSoon(id) { setView('block', { tower: id }); },
     showFloors() { $('#explorer').hidden = false; renderExplorer(); },
@@ -2523,6 +2534,12 @@ function startFallback() {
     app.classList.add('fallback'); app.classList.remove('scene-loading'); $('#loading').classList.add('done');
     state.view = 'block'; state.tower = PROJECT.block.id; showOnly('explorer'); renderCrumbs(); renderExplorer();
     $('#explorer-body').insertAdjacentHTML('afterbegin', `<p class="placeholder">${t('webglOff')}</p>`);
+}
+let sceneBoot = null;
+function ensureScene() {
+  if (state.scene) return Promise.resolve(state.scene);
+  if (!sceneBoot) sceneBoot = start3D(bootQuery, ctxPromise).finally(() => { sceneBoot = null; });
+  return sceneBoot;
 }
 async function start3D(params, ctxP) {
   const quality = validQuality(params.get('quality'));
