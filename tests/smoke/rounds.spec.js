@@ -214,6 +214,24 @@ test('phone render: first tap zooms a 10-floor range, second tap opens that floo
   await clickFloor(page, '14');
   await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 14');
   await expect(page.locator('#explorer .eyebrow')).not.toContainText('სართული 15');
+  await page.waitForFunction(() => {
+    const s = window.__chantan?.S?.cutawayState?.();
+    return s && s.id === 'A' && s.floor === 14 && s.roof === false && s.apts > 0;
+  }, null, { timeout: 60000 });
+});
+
+test('desktop render: clicking a floor opens that floor plan', async ({ page }, info) => {
+  test.skip(phone(info), 'desktop only');
+  await openRenderBlock(page, 'A');
+  await clickFloor(page, '14');
+  await expect(page.locator('#explorer .eyebrow')).toContainText('სართული 14');
+  await page.waitForFunction(() => {
+    const s = window.__chantan?.S?.cutawayState?.();
+    return s && s.id === 'A' && s.floor === 14 && s.roof === false && s.floorsAbove === 0 && s.apts > 0;
+  }, null, { timeout: 60000 });
+  await expect(page.locator('#app')).toHaveClass(/render-plan/);
+  await page.locator('#explorer [data-apt]').first().click();
+  await expect(page.locator('#apt-card h2')).toBeVisible();
 });
 
 test('phone render: a downward swipe moves the range to lower floors', async ({ page }, info) => {
