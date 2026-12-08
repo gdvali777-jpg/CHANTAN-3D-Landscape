@@ -57,20 +57,30 @@ finish_pr() {
   fi
   : "${PR_URL:?}"
   : "${GH_REPO:?}"
+  # The create-status response has state and context, and no commit SHA.
+  # A trailing empty field is what made the old SHA check fail after a real post.
   posted=$(gh api --method POST "repos/${GH_REPO}/statuses/${EXPECTED_SHA}" \
     -f state=success \
     -f context='UI smoke' \
     -f target_url="$SMOKE_RUN_URL" \
     -f description="UI smoke passed on ${EXPECTED_SHA}" \
-    --jq '.state + " " + .context + " " + .sha')
+    --jq '.state + " " + .context')
   echo "Recorded commit status: $posted"
   case "$posted" in
-    "success UI smoke $EXPECTED_SHA") ;;
+    "success UI smoke") ;;
     *)
       echo "Commit status was not recorded as UI smoke success for $EXPECTED_SHA"
       exit 1
       ;;
   esac
+  # Read the status back from this commit. Merge only when this run's UI smoke
+  # success is on EXPECTED_SHA. The create response cannot prove that.
+  recorded=$(gh api "repos/${GH_REPO}/commits/${EXPECTED_SHA}/statuses" \
+    --jq "[.[] | select(.context == \"UI smoke\" and .state == \"success\" and .target_url == \"$SMOKE_RUN_URL\")] | length")
+  if [ "${recorded:-0}" -lt 1 ]; then
+    echo "UI smoke success for this run was not found on $EXPECTED_SHA"
+    exit 1
+  fi
   number="${PR_URL##*/}"
   merged=$(gh api "repos/${GH_REPO}/pulls/${number}" --jq .merged)
   if [ "$merged" != "true" ]; then
