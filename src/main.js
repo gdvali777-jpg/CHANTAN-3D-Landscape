@@ -30,11 +30,6 @@ const stampTime = () => {
   const time = state.doc?.meta?.site_snapshot?.time;
   return /^\d{2}:\d{2}$/.test(time || '') ? time : '';
 };
-const snapDate = () => {
-  const day = stampDay(state.doc?.meta.site_snapshot?.date);
-  const time = stampTime();
-  return day ? (time ? `${day} ${time}` : day) : '';
-};
 const orientLabel = (o) => (STRINGS[getLang()].dirs || {})[o] || o;
 // Whole dollars as before; a price with cents always shows two decimals ($138,720.50, not $138,720.5).
 const fmtUsd = (n) => (n == null ? '—' : '$' + (Number.isInteger(+n) ? fmtNum(+n) : (+n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })));
@@ -184,8 +179,6 @@ function applyI18n() {
   $('#call-fab-btn')?.setAttribute('aria-label', t('call'));
   document.querySelector('.header-nav')?.setAttribute('aria-label', t('navLabel'));
   refreshIntroToggle();
-  const srcLink = document.querySelector('#stat-src');
-  if (srcLink) srcLink.href = t('statSrcUrl');
   const collapsed = $('#explorer').classList.contains('is-collapsed');
   $('#explorer-close').setAttribute('aria-label', t('close'));
   $('#explorer-close').title = t('close');
@@ -826,9 +819,7 @@ function paintIntro() {
   const min = prices.length ? Math.min(...prices) : null;
   const lang = getLang();
   const from = min == null ? '' : (lang === 'ka' ? ` · ${fmtUsd(min)}-დან` : lang === 'ru' ? ` · от ${fmtUsd(min)}` : ` · from ${fmtUsd(min)}`);
-  const d = snapDate();
-  const asOf = d ? (lang === 'ka' ? ` · ${d}-ის მდგომარეობით` : lang === 'ru' ? ` · по состоянию на ${d}` : ` · as of ${d}`) : '';
-  el.textContent = `${free.length} ${t('freeApts')}${from}${asOf}`;
+  el.textContent = `${free.length} ${t('freeApts')}${from}`;
 }
 function legend(id) {
   const present = new Set(state.doc.apartments.filter((a) => a.block === id).map((a) => a.status));
