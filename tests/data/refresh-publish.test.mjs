@@ -55,13 +55,34 @@ if [ "$method" = "PUT" ] && [[ "$path" == *"/merge" ]]; then
 fi
 merged=false
 if [ -f "$GH_STATE" ]; then merged=true; fi
-sha=""
-if [[ "$path" == *"/statuses/"* ]]; then
-  sha="\${path##*/}"
-fi
+target_url=""
+prevf=""
+for a in "$@"; do
+  case "$prevf" in
+    -f|--raw-field)
+      key="\${a%%=*}"
+      val="\${a#*=}"
+      if [ "$key" = "target_url" ]; then target_url=$val; fi
+      ;;
+  esac
+  prevf=$a
+done
 ref="\${INVENTORY_BRANCH:-inventory/test}"
-json=$(jq -n --arg sha "$sha" --arg ref "$ref" --argjson merged "$merged" \\
-  '{state:"success",context:"UI smoke",sha:$sha,merged:$merged,head:{ref:$ref}}')
+status_file="\${GH_STATUS_FILE:-$GH_STATE.statuses}"
+if [ "$method" = "POST" ] && [[ "$path" == *"/statuses/"* ]]; then
+  # The real create-status response has state and context, and no sha.
+  jq -nc --arg url "$target_url" '{state:"success",context:"UI smoke",target_url:$url}' >> "$status_file"
+  json=$(jq -nc '{state:"success",context:"UI smoke"}')
+elif [[ "$path" == *"/commits/"*"/statuses" ]]; then
+  if [ "\${GH_STATUS_READ_EMPTY:-}" = "1" ] || [ ! -s "$status_file" ]; then
+    json='[]'
+  else
+    json=$(jq -s '.' "$status_file")
+  fi
+else
+  json=$(jq -n --arg ref "$ref" --argjson merged "$merged" \\
+    '{merged:$merged,head:{ref:$ref}}')
+fi
 if [ -n "$jqfilter" ]; then
   printf '%s' "$json" | jq -r "$jqfilter"
 else
@@ -78,6 +99,7 @@ function repoWithChange() {
   const origin = join(root, 'origin.git');
   const log = join(root, 'gh.log');
   const state = join(root, 'gh.state');
+  const statuses = join(root, 'gh.statuses');
   const output = join(root, 'github-output');
   writeFileSync(log, '');
   git(root, ['init', '--bare', '-b', 'main', origin]);
@@ -97,6 +119,7 @@ function repoWithChange() {
     PATH: `${bin}:${process.env.PATH}`,
     GH_LOG: log,
     GH_STATE: state,
+    GH_STATUS_FILE: statuses,
     GITHUB_OUTPUT: output,
     GH_TOKEN: 'test-token',
   };
@@ -129,6 +152,9 @@ test('the workflow runs smoke on the inventory commit and deploys only after it 
   assert.doesNotMatch(workflow, /gh pr merge/);
   assert.match(smokeWorkflow, /workflow_call:/);
   assert.match(smokeWorkflow, /EXPECTED_SHA/);
+  const publish = readFileSync(script, 'utf8');
+  assert.match(publish, /commits\/\$\{EXPECTED_SHA\}\/statuses/);
+  assert.doesNotMatch(publish, /\.sha/);
   const mergeAt = workflow.indexOf('\n  merge:');
   const mergeJob = workflow.slice(mergeAt);
   assert.match(mergeJob, /SMOKE_PASSED: '1'/);
@@ -177,6 +203,37 @@ test('open, smoke, status, merge, deploy run in that order on the published comm
   assert.ok(deployAt > mergeAt, text);
   assert.match(text, new RegExp(`/git/refs/heads/${published.branch}`));
   assert.match(finished.stdout, /Deploy started for main/);
+  assert.match(text, new RegExp(`/commits/${published.sha}/statuses`));
+  const readBack = text.indexOf(`/commits/${published.sha}/statuses`);
+  assert.ok(readBack > statusAt && readBack < mergeAt, text);
+});
+
+test('a create-status response with no sha does not merge until that commit lists UI smoke', () => {
+  const { work, log, output, env } = repoWithChange();
+  const opened = run('bash', [script, 'open'], { cwd: work, env });
+  assert.equal(opened.status, 0, opened.stderr || opened.stdout);
+  const published = outputMap(output);
+  const finished = run('bash', [script, 'finish'], {
+    cwd: work,
+    env: {
+      ...env,
+      GH_STATUS_READ_EMPTY: '1',
+      INVENTORY_BRANCH: published.branch,
+      PR_URL: published.pr,
+      GH_REPO: 'gdvali777-jpg/CHANTAN-3D-Landscape',
+      EXPECTED_SHA: published.sha,
+      SMOKE_SHA: published.sha,
+      SMOKE_PASSED: '1',
+      SMOKE_RUN_URL: 'https://github.com/gdvali777-jpg/CHANTAN-3D-Landscape/actions/runs/1',
+    },
+  });
+  assert.equal(finished.status, 1);
+  assert.match(finished.stdout, new RegExp(`not found on ${published.sha}`));
+  const text = logText(log);
+  assert.match(text, new RegExp(`/statuses/${published.sha}`));
+  assert.match(text, new RegExp(`/commits/${published.sha}/statuses`));
+  assert.doesNotMatch(text, /\/merge/);
+  assert.doesNotMatch(text, /workflow run pages\.yml/);
 });
 
 test('a failed smoke does not record a status, merge, or deploy', () => {
