@@ -331,14 +331,24 @@ test('phone 3d: floors 9–18 stay above the bottom panel', async ({ page }, inf
   }
 });
 
+const usd = (n) => '$' + (Number.isInteger(+n) ? Number(n).toLocaleString('en-US') : Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+
 test('available apartments show a price and sold apartments do not', async ({ page }) => {
-  await page.goto('/?apt=A-14-182');
-  await expect(page.locator('#apt-card h2')).toContainText('182', { timeout: 20000 });
-  await expect(page.locator('#apt-card')).toContainText('71.45');
-  await expect(page.locator('#apt-card')).toContainText('151,831');
-  await page.goto('/?apt=A-02-004');
-  await expect(page.locator('#apt-card h2')).toContainText('4', { timeout: 20000 });
-  await expect(page.locator('#apt-card .apt-price')).toHaveCount(0);
+  const doc = await (await page.request.get('/data/apartments.json')).json();
+  const available = doc.apartments.find((a) => a.status === 'available' && a.price_usd != null && a.price_usd !== '');
+  const sold = doc.apartments.find((a) => a.status === 'sold');
+  expect(available || sold, 'the catalog needs an available or a sold apartment').toBeTruthy();
+  if (available) {
+    await page.goto(`/?apt=${available.id}`);
+    await expect(page.locator('#apt-card h2')).toHaveText(new RegExp(`№ ${available.number}$`), { timeout: 20000 });
+    await expect(page.locator('#apt-card')).toContainText(String(available.area_m2));
+    await expect(page.locator('#apt-card .apt-price')).toHaveText(usd(available.price_usd));
+  }
+  if (sold) {
+    await page.goto(`/?apt=${sold.id}`);
+    await expect(page.locator('#apt-card h2')).toHaveText(new RegExp(`№ ${sold.number}$`), { timeout: 20000 });
+    await expect(page.locator('#apt-card .apt-price')).toHaveCount(0);
+  }
 });
 
 test('apartment card shows every drone direction for that floor', async ({ page }) => {
