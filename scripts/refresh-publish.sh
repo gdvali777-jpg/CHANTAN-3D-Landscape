@@ -75,8 +75,16 @@ finish_pr() {
   esac
   # Read the status back from this commit. Merge only when this run's UI smoke
   # success is on EXPECTED_SHA. The create response cannot prove that.
-  recorded=$(gh api "repos/${GH_REPO}/commits/${EXPECTED_SHA}/statuses" \
-    --jq "[.[] | select(.context == \"UI smoke\" and .state == \"success\" and .target_url == \"$SMOKE_RUN_URL\")] | length")
+  # The list can lag the create by a moment, so try a few times before refusing.
+  recorded=0
+  for _ in 1 2 3 4 5; do
+    recorded=$(gh api "repos/${GH_REPO}/commits/${EXPECTED_SHA}/statuses" \
+      --jq "[.[] | select(.context == \"UI smoke\" and .state == \"success\" and .target_url == \"$SMOKE_RUN_URL\")] | length")
+    if [ "${recorded:-0}" -ge 1 ]; then
+      break
+    fi
+    sleep 2
+  done
   if [ "${recorded:-0}" -lt 1 ]; then
     echo "UI smoke success for this run was not found on $EXPECTED_SHA"
     exit 1
