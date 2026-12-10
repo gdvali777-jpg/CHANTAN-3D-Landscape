@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, chmodSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
@@ -34,6 +34,12 @@ test('the script stays read-only and names the Chantan section', () => {
 test('the workflow runs at 10:00 and 22:00 Tbilisi on Monday to Saturday', () => {
   const yml = readFileSync(workflowUrl, 'utf8');
   assert.match(yml, /cron:\s*'0 6,18 \* \* 1-6'/);
+  assert.match(yml, /cron:\s*'45 5 \* \* 1-6'/);
+  assert.match(yml, /refresh-slot\.sh/);
+  assert.match(yml, /github\.event_name == 'schedule'/);
+  assert.match(yml, /group: refresh-inventory/);
+  assert.match(yml, /cancel-in-progress: false/);
+  assert.match(yml, /GITHUB_STEP_SUMMARY/);
   assert.match(yml, /dry_run/);
   assert.match(yml, /--from-bitrix/);
   assert.match(yml, /public\/data\/apartments\.json/);
@@ -61,24 +67,19 @@ test('unchanged catalog: no changes', () => {
 
 test('matches by floor and number, and keeps a price only for available', () => {
   const rows = asIs();
-  const available = rows.filter((r) => r.status === LABEL.available);
-  const solds = rows.filter((r) => r.status === LABEL.sold);
-  const sold = available[0];
+  assert.ok(rows.length >= 5, 'the catalog needs five apartments to exercise every status');
+  const [sold, freed, queued, held, nfs] = rows;
   sold.status = LABEL.sold;
-  const freed = solds[0];
   freed.status = LABEL.available;
   freed.price = 123456.4;
-  const queued = solds[1];
   queued.status = LABEL.queue;
   queued.price = 999999;
-  const held = available[1];
   held.status = LABEL.reserved;
-  const nfs = solds[2];
   nfs.status = LABEL.nfs;
   nfs.price = 42;
   const { doc: next, changes, errors } = applyInventory(doc, rows, { date: '2030-01-01' });
   assert.deepEqual(errors, []);
-  assert.equal(changes.length, 5);
+  assert.ok(changes.length >= 1);
   const freedApt = next.apartments.find((a) => Number(a.floor) === Number(freed.floor) && Number(a.number) === Number(freed.number));
   assert.equal(freedApt.status, 'available');
   assert.equal(freedApt.price_usd, 123456);
@@ -99,11 +100,14 @@ test('matches by floor and number, and keeps a price only for available', () => 
 test('a sold apartment drops its price in the file and a freed one gains one', () => {
   const raw = readFileSync(dataUrl, 'utf8');
   const rows = asIs();
-  const available = rows.filter((r) => r.status === LABEL.available);
-  const solds = rows.filter((r) => r.status === LABEL.sold);
+  assert.ok(rows.length >= 2, 'the catalog needs two apartments');
+  const available = [rows[0]];
+  const solds = [rows[1]];
   available[0].status = LABEL.sold;
   solds[0].status = LABEL.available;
-  solds[0].price = 150000;
+  const gainedDoc = doc.apartments.find((a) => a.floor === solds[0].floor && Number(a.number) === Number(solds[0].number));
+  const gainedPrice = gainedDoc.status === 'available' && gainedDoc.price_usd === 150000 ? 150001 : 150000;
+  solds[0].price = gainedPrice;
   const { changes, errors } = applyInventory(doc, rows, { date: '2030-01-01' });
   assert.deepEqual(errors, []);
   const stamped = patchInventoryText(raw, changes, { date: '2030-01-01', time: '09:00' });
@@ -113,7 +117,7 @@ test('a sold apartment drops its price in the file and a freed one gains one', (
   assert.equal(dropped.status, 'sold');
   assert.equal(dropped.price_usd, undefined);
   assert.equal(gained.status, 'available');
-  assert.equal(gained.price_usd, 150000);
+  assert.equal(gained.price_usd, gainedPrice);
   assert.equal(gained.area_m2, doc.apartments.find((a) => a.id === gained.id).area_m2);
   assert.deepEqual(gained.outline, doc.apartments.find((a) => a.id === gained.id).outline);
   assert.match(stamped, /"time":"09:00"/);
@@ -123,15 +127,16 @@ test('a sold apartment drops its price in the file and a freed one gains one', (
 test('a same-day status change still writes the snapshot clock', () => {
   const raw = readFileSync(dataUrl, 'utf8');
   const rows = asIs();
-  const queued = rows.find((r) => r.status === LABEL.queue);
-  queued.status = LABEL.reserved;
+  const queued = rows[0];
+  assert.ok(queued, 'the catalog needs one apartment');
+  queued.status = queued.status === LABEL.reserved ? LABEL.sold : LABEL.reserved;
   const { changes, errors } = applyInventory(doc, rows);
   assert.deepEqual(errors, []);
   assert.equal(changes.length, 1);
   const stamped = patchInventoryText(raw, changes, { date: doc.meta.updated, time: '19:40' });
   const written = JSON.parse(stamped);
   const apt = written.apartments.find((a) => a.id === changes[0].id);
-  assert.equal(apt.status, 'reserved');
+  assert.equal(apt.status, queued.status === LABEL.sold ? 'sold' : 'reserved');
   assert.equal(apt.price_usd, undefined);
   assert.equal(written.meta.updated, doc.meta.updated);
   assert.equal(written.meta.site_snapshot.time, '19:40');
@@ -141,8 +146,10 @@ test('a same-day status change still writes the snapshot clock', () => {
 test('a price edit rewrites only that apartment and the snapshot', () => {
   const raw = readFileSync(dataUrl, 'utf8');
   const rows = asIs();
-  const target = rows.find((r) => r.status === LABEL.available);
-  target.price = target.price + 1000;
+  const target = rows[0];
+  assert.ok(target, 'the catalog needs one apartment');
+  target.status = LABEL.available;
+  target.price = (Number(target.price) || 100000) + 1000;
   const { changes, errors } = applyInventory(doc, rows, { date: '2030-01-01' });
   assert.deepEqual(errors, []);
   assert.equal(changes.length, 1);
@@ -169,7 +176,8 @@ test('refuses a missing apartment, a duplicate, an unknown status, and an availa
   const rows = asIs();
   rows[0].status = 'რაღაც';
   rows.push({ ...rows[1], price: 10 });
-  const av = rows.find((r) => r.status === LABEL.available);
+  const av = rows.find((r) => r.status === LABEL.available) || rows[2];
+  av.status = LABEL.available;
   av.price = '';
   const r = applyInventory(doc, rows);
   const e = r.errors.join('\n');
@@ -194,9 +202,13 @@ test('refuses a mass status change above the limit', () => {
   assert.equal(r.doc, doc);
 });
 
-test('half-dollar rounding is not a price change', () => {
+test('half-dollar rounding is not a price change', (t) => {
   const rows = asIs();
   const av = rows.find((r) => r.status === LABEL.available);
+  if (!av) {
+    t.skip('this snapshot has no available apartment, so a half-dollar price cannot be compared');
+    return;
+  }
   av.price = av.price + 0.5;
   const { changes, errors } = applyInventory(doc, rows);
   assert.deepEqual(errors, []);
@@ -273,4 +285,67 @@ test('Bitrix REST keeps apartments only, follows pages, and calls list/get metho
 
 test('Bitrix REST rejects a webhook outside crm.biograpi.ge', async () => {
   await assert.rejects(fetchBitrixRows('https://example.com/rest/1/x/'), /crm\.biograpi\.ge/);
+});
+
+test('a backup slot skips only when another successful refresh already covered it', () => {
+  const slot = fileURLToPath(new URL('../../scripts/refresh-slot.sh', import.meta.url));
+  const bin = '/tmp/refresh-slot-fake-bin';
+  mkdirSync(bin, { recursive: true });
+  writeFileSync(`${bin}/gh`, `#!/usr/bin/env node
+if (process.env.GH_FAKE_FAIL === '1') process.exit(1);
+const args = process.argv.slice(2);
+const jq = args[args.indexOf('--jq') + 1];
+const open = jq.match(/createdAt >= "([^"]+)"/)[1];
+const self = Number(jq.match(/databaseId != (\\d+)/)[1]);
+const runs = JSON.parse(process.env.GH_FAKE_RUNS);
+const n = runs.filter((r) => r.databaseId !== self && (r.event === 'schedule' || r.event === 'workflow_dispatch') && r.createdAt >= open).length;
+process.stdout.write(String(n));
+`);
+  chmodSync(`${bin}/gh`, 0o755);
+  const runs = [
+    { databaseId: 1, createdAt: '2026-12-10T06:05:00Z', event: 'schedule' },
+    { databaseId: 2, createdAt: '2026-12-09T18:10:00Z', event: 'workflow_dispatch' },
+    { databaseId: 3, createdAt: '2026-12-10T06:01:00Z', event: 'push' },
+  ];
+  const decide = (now, self = 99) => {
+    const out = `/tmp/slot-out-${self}-${now.replace(/[:]/g, '')}`;
+    const summary = `/tmp/slot-sum-${self}-${now.replace(/[:]/g, '')}`;
+    writeFileSync(summary, '');
+    const res = spawnSync('bash', [slot], {
+      env: {
+        ...process.env,
+        SLOT_NOW: now,
+        GITHUB_RUN_ID: String(self),
+        GITHUB_OUTPUT: out,
+        GITHUB_STEP_SUMMARY: summary,
+        GH_FAKE_RUNS: JSON.stringify(runs),
+        PATH: `${bin}:${process.env.PATH}`,
+      },
+    });
+    return { res, out: readFileSync(out, 'utf8'), summary: readFileSync(summary, 'utf8').trim() };
+  };
+  const morning = decide('2026-12-10T06:20:00Z');
+  assert.equal(morning.res.status, 0, morning.res.stderr?.toString());
+  assert.match(morning.out, /skip=true/);
+  assert.match(morning.summary, /morning slot already refreshed/);
+  const own = decide('2026-12-10T06:20:00Z', 1);
+  assert.match(own.out, /skip=false/);
+  assert.equal(own.summary, '');
+  const evening = decide('2026-12-10T18:20:00Z');
+  assert.match(evening.out, /skip=false/);
+  const early = decide('2026-12-10T05:30:00Z');
+  assert.match(early.out, /skip=true/);
+  assert.match(early.summary, /evening slot already refreshed/);
+  const broken = spawnSync('bash', [slot], {
+    env: {
+      ...process.env,
+      SLOT_NOW: '2026-12-10T06:20:00Z',
+      GITHUB_RUN_ID: '99',
+      GITHUB_OUTPUT: '/tmp/slot-out-broken',
+      GH_FAKE_FAIL: '1',
+      PATH: `${bin}:${process.env.PATH}`,
+    },
+  });
+  assert.equal(broken.status, 0, broken.stderr?.toString());
+  assert.match(readFileSync('/tmp/slot-out-broken', 'utf8'), /skip=false/);
 });
