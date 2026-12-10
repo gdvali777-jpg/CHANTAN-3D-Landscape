@@ -16,10 +16,20 @@ name: Refresh inventory from Bitrix
 # Needs the repository secret BITRIX_WEBHOOK_URL. Without it the job does nothing.
 # The script only calls Bitrix list/get methods.
 # Schedule: 06:00 and 18:00 UTC, Monday–Saturday (10:00 and 22:00 Asia/Tbilisi). Sunday is off.
+# GitHub often starts that cron late, early, or not at all. Backup minutes in the same
+# morning and evening windows no-op when a successful refresh already ran for the slot.
 
 on:
   schedule:
     - cron: '0 6,18 * * 1-6'   # 10:00 and 22:00 Asia/Tbilisi, Monday–Saturday
+    - cron: '45 5 * * 1-6'     # 09:45 Tbilisi, in case the morning run starts early
+    - cron: '20,40 6 * * 1-6'  # 10:20 and 10:40
+    - cron: '0,20,40 7 * * 1-6' # 11:00, 11:20, 11:40
+    - cron: '0 8 * * 1-6'      # 12:00, last morning catch-up
+    - cron: '45 17 * * 1-6'    # 21:45 Tbilisi, in case the evening run starts early
+    - cron: '20,40 18 * * 1-6' # 22:20 and 22:40
+    - cron: '0,20,40 19 * * 1-6' # 23:00, 23:20, 23:40
+    - cron: '0 20 * * 1-6'     # 00:00, last evening catch-up
   workflow_dispatch:
     inputs:
       dry_run:
@@ -54,10 +64,34 @@ jobs:
         with:
           node-version: 22
 
+      - name: Skip a backup run when this slot already refreshed
+        id: slot
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/refresh-slot.sh
+
       - name: Check data tests
-        run: node --test tests/data/*.test.mjs
+        if: steps.slot.outputs.skip != 'true'
+        run: |
+          set +e
+          node --test tests/data/*.test.mjs > /tmp/data-tests.txt 2>&1
+          code=$?
+          cat /tmp/data-tests.txt
+          if [ "$code" -ne 0 ]; then
+            {
+              echo "## Data tests failed"
+              echo ""
+              echo "The catalog was not read. The failing test is below."
+              echo '```'
+              tail -n 40 /tmp/data-tests.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$code"
+          fi
 
       - name: Read Bitrix and update the data file
+        if: steps.slot.outputs.skip != 'true'
         env:
           BITRIX_WEBHOOK_URL: ${{ secrets.BITRIX_WEBHOOK_URL }}
         run: |
@@ -69,7 +103,7 @@ jobs:
 
       - name: Open a pull request
         id: publish
-        if: ${{ inputs.dry_run != true }}
+        if: steps.slot.outputs.skip != 'true' && inputs.dry_run != true
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/refresh-publish.sh open
@@ -100,3 +134,21 @@ jobs:
           SMOKE_PASSED: '1'
           SMOKE_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: bash scripts/refresh-publish.sh finish
+
+  report:
+    needs: [refresh, smoke, merge]
+    if: always() && (needs.refresh.result == 'failure' || needs.smoke.result == 'failure' || needs.merge.result == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Explain a failed refresh
+        run: |
+          {
+            echo "## Inventory refresh failed"
+            echo ""
+            echo "refresh: ${{ needs.refresh.result }}"
+            echo "smoke: ${{ needs.smoke.result }}"
+            echo "merge: ${{ needs.merge.result }}"
+            echo ""
+            echo "The Bitrix catalog was not published. The failed job log has the reason."
+            echo "Read-only Bitrix, the smoke-before-merge gate, and the commit status check were not skipped."
+          } >> "$GITHUB_STEP_SUMMARY"
