@@ -74,7 +74,12 @@ if [ "$method" = "POST" ] && [[ "$path" == *"/statuses/"* ]]; then
   jq -nc --arg url "$target_url" '{state:"success",context:"UI smoke",target_url:$url}' >> "$status_file"
   json=$(jq -nc '{state:"success",context:"UI smoke"}')
 elif [[ "$path" == *"/commits/"*"/statuses" ]]; then
-  if [ "\${GH_STATUS_READ_EMPTY:-}" = "1" ] || [ ! -s "$status_file" ]; then
+  lag_file="$GH_STATE.reads"
+  reads=0
+  if [ -f "$lag_file" ]; then reads=$(cat "$lag_file"); fi
+  reads=$((reads + 1))
+  printf '%s' "$reads" > "$lag_file"
+  if [ "\${GH_STATUS_READ_EMPTY:-}" = "1" ] || [ ! -s "$status_file" ] || [ "$reads" -le "\${GH_STATUS_READ_LAG:-0}" ]; then
     json='[]'
   else
     json=$(jq -s '.' "$status_file")
@@ -234,6 +239,31 @@ test('a create-status response with no sha does not merge until that commit list
   assert.match(text, new RegExp(`/commits/${published.sha}/statuses`));
   assert.doesNotMatch(text, /\/merge/);
   assert.doesNotMatch(text, /workflow run pages\.yml/);
+});
+
+test('a status that appears on a later read still merges', () => {
+  const { work, log, output, env } = repoWithChange();
+  const opened = run('bash', [script, 'open'], { cwd: work, env });
+  assert.equal(opened.status, 0, opened.stderr || opened.stdout);
+  const published = outputMap(output);
+  const finished = run('bash', [script, 'finish'], {
+    cwd: work,
+    env: {
+      ...env,
+      GH_STATUS_READ_LAG: '1',
+      INVENTORY_BRANCH: published.branch,
+      PR_URL: published.pr,
+      GH_REPO: 'gdvali777-jpg/CHANTAN-3D-Landscape',
+      EXPECTED_SHA: published.sha,
+      SMOKE_SHA: published.sha,
+      SMOKE_PASSED: '1',
+      SMOKE_RUN_URL: 'https://github.com/gdvali777-jpg/CHANTAN-3D-Landscape/actions/runs/1',
+    },
+  });
+  assert.equal(finished.status, 0, finished.stderr || finished.stdout);
+  const text = logText(log);
+  assert.match(text, /\/merge/);
+  assert.match(text, /workflow run pages\.yml/);
 });
 
 test('a failed smoke does not record a status, merge, or deploy', () => {
