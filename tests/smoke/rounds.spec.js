@@ -1007,6 +1007,7 @@ test('whatsapp text names the apartment and follows the language', async ({ page
   await expect(page.locator('#apt-card h2')).toBeVisible();
   await expectWhatsApp(page.locator('#apt-card a[data-via="whatsapp"]'), "Hello, I'm writing from the Chantan 3D tour (block A, floor 14, apt 182). [CHANTAN-3D]");
   await page.locator('#lang').click();
+  await page.locator('#lang-menu [data-lang="ka"]').click();
   await expectWhatsApp(page.locator('#apt-card a[data-via="whatsapp"]'), 'გამარჯობა, Chantan 3D ტურიდან გწერთ (ბლოკი A, სართული 14, ბინა 182). [CHANTAN-3D]');
   await expect(page.locator('#apt-card a[data-via="tel"]')).toHaveAttribute('href', 'tel:+995322500505');
 
