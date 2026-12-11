@@ -1206,7 +1206,11 @@ test('render: floors are clear until hovered and the hover tip says how many are
     const pt = await page.locator(`#render-svg .floor-paint.is-neutral[data-block="${block}"][data-floor="${floor}"], #render-svg .floor-band.is-neutral[data-block="${block}"][data-floor="${floor}"]`).first().evaluate((el) => {
       const ctm = el.getScreenCTM();
       const pts = [...el.points].map((p) => new DOMPoint(p.x, p.y).matrixTransform(ctm));
-      return { x: pts.reduce((s, p) => s + p.x, 0) / pts.length, y: pts.reduce((s, p) => s + p.y, 0) / pts.length };
+      // Inside the first face of a sloped (corner) band, as clickFloor does: the mean of all points can sit on the next floor.
+      return {
+        x: (pts[0].x + pts[1].x + pts[pts.length - 1].x + pts[pts.length - 2].x) / 4,
+        y: (pts[0].y + pts[1].y + pts[pts.length - 1].y + pts[pts.length - 2].y) / 4,
+      };
     });
     await page.mouse.move(pt.x, pt.y);
     await expect(page.locator('#render-tip')).toHaveText(`სართული ${floor} · ${freeOn(floor)} თავისუფალი`);
