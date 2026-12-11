@@ -1,3 +1,4 @@
+import { addLangs } from './i18n-rtl.js';
 // Chantan by Biograpi Living. Measurements and wording for the site live in this file.
 // Counts and heights are from the info card (14_Info-Card). Two blocks share one ground floor:
 // block A, the 18-storey tower on Mayakovsky St, and block B, the 8-storey wing on Metreveli St.
@@ -87,3 +88,5 @@ export function plateOf(floor) {
   const f = Number(floor);
   return Object.keys(PROJECT.plates).find((k) => PROJECT.plates[k].includes(f)) || null;
 }
+
+addLangs(PROJECT);
