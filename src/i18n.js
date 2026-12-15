@@ -351,7 +351,14 @@ export const STRINGS = {
     poiCat: { park: 'Парк', metro: 'Метро', school: 'Учёба', bus: 'Остановка', health: 'Клиника', bank: 'Банк', shop: 'Супермаркет', pharmacy: 'Аптека', kinder: 'Детский сад' },
   },
 };
-export const LANGS = ['ka', 'en', 'ru', 'he', 'ar'];
+// Arabic stays in this file and in src/i18n-rtl.js. It is shown only when
+// <html data-ar="on">. Set that attribute to "on" to bring Arabic back.
+export function arEnabled() {
+  return typeof document !== 'undefined' && document.documentElement?.getAttribute('data-ar') === 'on';
+}
+export const AR_ENABLED = arEnabled();
+const ALL_LANGS = ['ka', 'en', 'ru', 'he', 'ar'];
+export const LANGS = AR_ENABLED ? ALL_LANGS : ALL_LANGS.filter((code) => code !== 'ar');
 export { RTL_LANGS };
 STRINGS.he = fromEnglish('he', STRINGS.en);
 STRINGS.ar = fromEnglish('ar', STRINGS.en);
@@ -362,7 +369,7 @@ export function browserLang(nav = typeof navigator === 'undefined' ? null : navi
   const first = (nav && ((nav.languages && nav.languages[0]) || nav.language)) || '';
   if (/^ru\b/i.test(first)) return 'ru';
   if (/^(he|iw)\b/i.test(first)) return 'he';
-  if (/^ar\b/i.test(first)) return 'ar';
+  if (AR_ENABLED && /^ar\b/i.test(first)) return 'ar';
   return 'ka';
 }
 function storedLang() {

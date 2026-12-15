@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ka">
+<html lang="ka" data-ar="off">
 <head>
   <!-- Google Tag Manager GTM-PZ86LNB8, production host only (biograpi.ge container; Chantan tags fire on chantan.biograpi.ge only) -->
   <script>if(location.hostname==='chantan.biograpi.ge')(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-PZ86LNB8');</script>
@@ -30,19 +30,21 @@
           document.documentElement.classList.add('overview-shut');
       } catch (e) {}
       var q = location.search;
-      var bl = (q.match(/(?:^|[?&])lang=(ka|en|ru|he|ar)(?:&|$)/) || [])[1];
+      // Same switch as src/i18n.js: data-ar="on" on <html> turns Arabic back on.
+      var arOn = document.documentElement.getAttribute('data-ar') === 'on';
+      var bl = (q.match(new RegExp('(?:^|[?&])lang=(ka|en|ru|he' + (arOn ? '|ar' : '') + ')(?:&|$)')) || [])[1];
       if (!bl) {
         try {
           var saved = localStorage.getItem('chantan-lang');
-          if (saved === 'ka' || saved === 'en' || saved === 'ru' || saved === 'he' || saved === 'ar') bl = saved;
+          if (saved === 'ka' || saved === 'en' || saved === 'ru' || saved === 'he' || (arOn && saved === 'ar')) bl = saved;
           else {
             var nl = (navigator.languages && navigator.languages[0]) || navigator.language || '';
-            bl = /^ru\b/i.test(nl) ? 'ru' : /^(he|iw)\b/i.test(nl) ? 'he' : /^ar\b/i.test(nl) ? 'ar' : '';
+            bl = /^ru\b/i.test(nl) ? 'ru' : /^(he|iw)\b/i.test(nl) ? 'he' : (arOn && /^ar\b/i.test(nl)) ? 'ar' : '';
           }
         } catch (e) { bl = ''; }
       }
       if (bl && bl !== 'ka') document.documentElement.lang = bl;
-      if (bl === 'he' || bl === 'ar') document.documentElement.dir = 'rtl';
+      if (bl === 'he' || (arOn && bl === 'ar')) document.documentElement.dir = 'rtl';
       var explicitRender = /(?:^|[?&])(?:view=render|mode=render)(?:&|$)/.test(q);
       var deep3d = /(?:^|[?&])view=3d(?:&|$)/.test(q)
         || /(?:^|[?&])(?:apt|tower|floor)=[^&]/.test(q)
